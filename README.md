@@ -49,3 +49,23 @@ If Git requests your identity, configure your actual name and email locally, the
 ## Next phase
 
 Implement persistent issue/conversation state and an LLM-driven, bounded tool execution loop. Use this sandbox as evidence, not hardcoded conversational responses. See `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md` for the boundary of the current implementation.
+
+## Agent application (phase 2)
+From project root, activate the virtual environment and install `requirements.txt`.
+Copy `.env.example` to `.env`, set GEMINI_API_KEY, then run:
+
+```powershell
+python -m sandbox.bootstrap
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+Open http://localhost:8501. Demo accounts: `requester`, `stakeholder`, `stakeholder2`, `engineer`, `admin`, password `<username>-demo`. Never expose default demo credentials on a public host. FastAPI server is optional for the agent, which uses the same sandbox functions directly. Keep the original sandbox defect for reproducible cases.
+
+### Workflow
+Create a case as requester, reply to contextual questions. Evidence IDs identify actual tool results. The engine executes at most 12 model-selected steps per turn; Continue resumes durable context. Switch account to engineer for patch approval; Continue runs isolated tests, then review. Switch account to requester for validation. For a PRD, switch to stakeholder to approve, then Continue creates tickets. Engineer marks ticket done/blocked; requester validates and may reopen. Conflicts preserve both values and require stakeholder resolution. Each case maintains its own patch workspace; original source is unchanged.
+
+### Evaluation
+`python -m pytest tests -v` runs deterministic agent integration tests (scripted test double, actual tool execution). `python -m pytest sandbox/tests/test_smoke.py -v` checks baseline. The original contract suite has intentional failures. `python -m evaluation.live_eval --only policy` runs one real Gemini evaluation; omit `--only` to run five scenarios, which may consume substantial API quota. Results persist at `runtime/evaluation/latest_results.json`. Report actual results; do not claim live quality based on deterministic tests. Fault injection is explicit in the failure scenario.
+
+### Deploy locally with Docker
+`docker build -t resolveai .` then `docker run --env-file .env -p 127.0.0.1:8501:8501 -v resolveai-data:/app/runtime resolveai`. Docker was not run in the build environment. Local review artifacts are downloadable diff and JSON; no remote GitHub PR or deployment occurs automatically. Use a private test repository and human review if you manually create a PR.
