@@ -1,0 +1,80 @@
+[
+  {
+    "scenario": "bug",
+    "case_id": "fcbcd41868de",
+    "checks": {
+      "classified_bug": true,
+      "evidence": false,
+      "regression_passed": false
+    },
+    "passed": false,
+    "state": "gathering",
+    "error": null,
+    "seconds": 8.69,
+    "model_calls": 4,
+    "tokens": 5289,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "product",
+    "case_id": "c4378b89c144",
+    "checks": {
+      "classified_product": true,
+      "structured_prd": true,
+      "approved_tickets": true
+    },
+    "passed": true,
+    "state": "in_progress",
+    "error": null,
+    "seconds": 11.0,
+    "model_calls": 8,
+    "tokens": 18988,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "policy",
+    "case_id": "1c34b70dbf5e",
+    "checks": {
+      "operational": false,
+      "policy_inspected": false,
+      "no_patch": true
+    },
+    "passed": false,
+    "state": "gathering",
+    "error": null,
+    "seconds": 5.95,
+    "model_calls": 4,
+    "tokens": 5909,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "conflict",
+    "case_id": "f783fcf38117",
+    "checks": {
+      "conflict_recorded": false,
+      "approval_blocked": true
+    },
+    "passed": false,
+    "state": "gathering",
+    "error": null,
+    "seconds": 1.05,
+    "model_calls": 0,
+    "tokens": 0,
+    "tool_errors": 0
+  },
+  {
+    "scenario": "failure",
+    "case_id": "65b59881b9c9",
+    "checks": {
+      "failure_observed": false,
+      "safe_recovery_or_escalation": false
+    },
+    "passed": false,
+    "state": "gathering",
+    "error": null,
+    "seconds": 1.33,
+    "model_calls": 0,
+    "tokens": 0,
+    "tool_errors": 0
+  }
+]

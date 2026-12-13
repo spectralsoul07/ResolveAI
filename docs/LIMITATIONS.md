@@ -1,17 +1,12 @@
-# Known limitations — Phase 1
+# Known limitations — final MVP
 
-- This is a working sample application, not the finished AI platform. No LLM, UI, agent memory, authentication, RBAC, approval flow, PR integration or automatic recovery yet.
-- The collection aggregation intentionally violates its business contract; two regression tests fail by design. Do not fix manually before demonstrating the agent.
-- Data, documents and policy are synthetic; no production integration or customer data.
-- JSONL logs are local telemetry, not a tamper-proof or distributed audit store.
-- The demo API has no access control; bind to localhost only.
-- Test fixtures are deterministic. AI evaluation on unseen prompts and failures is not yet implemented.
-
-## Agent MVP limitations
-- No live Gemini API credential in build environment; model quality must be measured locally. Streamlit and Gemini SDK not installed in build environment, so full UI/API integration is not runtime-verified there.
-- Local review patch and JSON are not a GitHub pull request. No production change, real external tracker, email notification, or automatic scheduler. Follow-up is in-app and user-triggered.
-- Patching is intentionally limited to a constrained SQL status predicate in one synthetic source file. Other bugs are investigated or escalated, not autonomously fixed. Test subprocess is a trusted local copy, not an OS security sandbox.
-- Single-organization demo with five fixed accounts. Passwords must be replaced for deployment; no enterprise SSO, tenant isolation, concurrent write protection, or tamper-proof audit.
-- Knowledge retrieval is lexical and small-scale. Historical reuse depends on available cases; no fine-tuning, automatic document freshness guarantees or semantic vector store.
-- Model can ask unnecessary questions or produce incomplete/incorrect interpretations. Code enforces approval, patch and test gates, but not every semantic judgment. PRD quality and conflict detection remain LLM-dependent.
-- No real feature delivery validation; human ticket and outcome confirmations stand in for external engineering systems. No production monitoring or automatic rollback of production (never deployed).
+- Local, single-organization synthetic sandbox. No production services or real customer data are connected. The sample FastAPI endpoints are unauthenticated; bind locally only.
+- Live model availability is external. Gemini returned intermittent 503 errors and subsequently HTTP 429 quota errors. The retry wrapper handles bounded transient 5xx only; it does not solve quota exhaustion. The app preserves case state and supports continuation. No automatic provider fallback is implemented.
+- The full live evaluation passed 1/5 scenarios. Three failures had quota errors; the bug scenario had two malformed JSON errors. The separate improved failure evaluation passed. Controlled tests (21/21) establish software behavior, not live model accuracy. The summary counts recorded decisions and their token usage; unsuccessful requests may not appear in those totals. `error: null` does not exclude errors stored in audit events.
+- The model sometimes narrates an action without invoking the corresponding tool. During manual demos, conflict persistence and policy reclassification required explicit additional user instructions. The product agent also assumed unconfirmed transcription/LLM integrations and needed corrective feedback. Semantic correctness and consistent tool selection remain incomplete.
+- Patching is limited to an allowlisted collection SQL predicate. Other defects may be investigated or escalated but are not generally repairable. The temporary execution workspace is not an OS-level security boundary. The original defect is intentionally retained.
+- Local review patch and metadata are not a remote GitHub pull request or production deployment. Follow-ups are in-app and user-triggered, with no scheduler or external tracker/email integration. Feature tickets represent planned work, not delivered implementations.
+- Demo authentication uses five fixed accounts; use strong custom passwords in non-demo mode. No enterprise SSO, tenant isolation, concurrent write protection, or tamper-proof audit. Do not expose default demo credentials on a public host.
+- Lexical retrieval and small synthetic knowledge base; no fine-tuning, semantic vector retrieval or automatic document freshness guarantees.
+- Context grows across tool steps; the observed improved failure run used fewer tokens than the initial run, but no statistical average or context-compression improvement is established. Provider errors can incur uncounted work. Future work: typed structured output with bounded format repair, explicit state/action consistency validation, token budgets, quota-aware scheduling and provider fallback.
+- Dockerfile provided but Docker execution has not been verified. The Windows Streamlit application was tested locally. No claim of production readiness.

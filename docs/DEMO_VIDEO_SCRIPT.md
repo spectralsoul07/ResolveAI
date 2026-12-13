@@ -1,0 +1,10 @@
+# Short demonstration video — suggested 5–7 minute walkthrough
+
+Use the existing saved cases; do not rely on new API requests during recording because quota exhaustion was observed. Show the application and actual audit/test evidence. A recording of saved case evidence is a walkthrough of previous live execution, not a fresh live run. Avoid showing `.env`, secrets, personal paths, or any unrelated windows.
+
+1. **Introduction (30 seconds):** ResolveAI combines dynamic LLM tool selection with persistent workflow state and deterministic safety gates. It operates on synthetic collection data. Show the architecture and Streamlit login.
+2. **Bug (90 seconds):** Open `f7b871c28f42`. Explain ₹1,700 vs ₹1,300, evidence, correct `status = 'settled'` predicate, engineer approval and real test output. Show the review and requester validation evidence. State that the original fixture stays unchanged and the review is local.
+3. **Product and conflict (90 seconds):** Open `24451006a6c5`. Show the original ambiguous request, 5-to-2-minute goal for 50 agents, revised PRD, conflicting human-review decisions, rationale, approval event and implementation ticket. Explain that conflict detection needed a follow-up instruction to persist, and unconfirmed integrations were corrected.
+4. **Compliance (45 seconds):** Open `d6f55fa5ddb5`, show `bug` → `operational` classification history and policy evidence. No patch was needed. Explain the persistence nudge and that CALL-001 is fictional sandbox policy.
+5. **Failure and evaluation (90 seconds):** Run `python -m pytest tests/test_agent.py -k failure -v` or show its recorded results. Show the saved individual failure evaluation JSON before and after the evaluator fix: 17 → 10 recorded decisions, 66,001 → 25,725 tokens; revised run passed. Explicitly disclose fault injection and simulated approvals. Show the full run 1/5 and explain the 429/JSON issues. Show the 21/21 controlled suite result separately.
+6. **Closing (30 seconds):** Mention local review artifact rather than remote PR, no production changes, and improvements needed in structured output and tool-state consistency. Show README and setup instructions.

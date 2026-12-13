@@ -1,71 +1,66 @@
-# ResolveAI — Phase 1
+# ResolveAI
 
-Starter sandbox for the Autonomous AI Product & Engineering Agent hiring assignment. This is not the final submission.
+Autonomous AI product and engineering agent for a synthetic collection-operations sandbox. ResolveAI gathers requirements, selects evidence-producing tools with Gemini, investigates bugs, proposes constrained patches, runs real regression tests, manages versioned PRDs and tracks human approvals and work items. It does not connect to production systems.
 
-## Windows setup (PowerShell)
+## Quick start (Windows PowerShell)
 
-Open the extracted ResolveAI folder in VS Code. Use the PowerShell terminal.
+Python 3.10+ and a Gemini API key are required for live reasoning. Python 3.10.11 was used for the Windows validation. From the repository root:
 
 ```powershell
-python --version
 python -m venv .venv
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m sandbox.bootstrap
-python -m pytest sandbox/tests/test_smoke.py -q
-python -m pytest sandbox/tests/test_contracts.py -q
+Copy-Item .env.example .env
+code .env
 ```
 
-Expected baseline: 10 smoke tests pass. Two contract tests fail, two pass. A deliberately broken aggregation reports INR 1,700 instead of INR 1,300 for north on 2026-12-12. The policy blocks calls at 19:30 IST by design. Do not fix the defect yet. The future agent will investigate and repair it. The tests use isolated temporary databases and logs, so they do not mutate the running sandbox.
-
-## Run the sample API
-
-```powershell
-python -m uvicorn sandbox.api:app --host 127.0.0.1 --port 8000
-```
-
-Open http://127.0.0.1:8000/docs in a browser. In a separate PowerShell terminal:
-
-```powershell
-Invoke-RestMethod 'http://127.0.0.1:8000/dashboard/collections?day=2026-12-12&team=north'
-Invoke-RestMethod 'http://127.0.0.1:8000/dialer/eligibility?at=2026-12-12T19%3A30%3A00%2B05%3A30'
-Get-Content .\runtime\application.jsonl
-```
-
-Stop the server with Ctrl+C. Runtime files are ignored by Git and can be recreated with bootstrap. No API key is required yet.
-
-## First Git milestone
-
-```powershell
-git --version
-git init
-git add .
-git commit -m "Build reproducible collection and dialer sandbox with regression tests"
-```
-
-If Git requests your identity, configure your actual name and email locally, then rerun the commit. The ZIP does not contain fabricated commit history.
-
-## Next phase
-
-Implement persistent issue/conversation state and an LLM-driven, bounded tool execution loop. Use this sandbox as evidence, not hardcoded conversational responses. See `docs/ARCHITECTURE.md` and `docs/LIMITATIONS.md` for the boundary of the current implementation.
-
-## Agent application (phase 2)
-From project root, activate the virtual environment and install `requirements.txt`.
-Copy `.env.example` to `.env`, set GEMINI_API_KEY, then run:
+Set `GEMINI_API_KEY` privately and `GEMINI_MODEL` to an available model. The observed live demonstrations used `gemini-3.5-flash-lite`; model availability and quotas depend on the API project. Never commit `.env`.
 
 ```powershell
 python -m sandbox.bootstrap
 python -m streamlit run app.py --server.address 127.0.0.1
 ```
 
-Open http://localhost:8501. Demo accounts: `requester`, `stakeholder`, `stakeholder2`, `engineer`, `admin`, password `<username>-demo`. Never expose default demo credentials on a public host. FastAPI server is optional for the agent, which uses the same sandbox functions directly. Keep the original sandbox defect for reproducible cases.
+Open http://127.0.0.1:8501. Local-only demo accounts: `requester`, `engineer`, `stakeholder`, `stakeholder2`, `admin`; password `<username>-demo`. Do not expose these accounts publicly. For a non-demo deployment, disable demo mode and configure all five strong passwords. This prototype is not hardened for public production hosting.
 
-### Workflow
-Create a case as requester, reply to contextual questions. Evidence IDs identify actual tool results. The engine executes at most 12 model-selected steps per turn; Continue resumes durable context. Switch account to engineer for patch approval; Continue runs isolated tests, then review. Switch account to requester for validation. For a PRD, switch to stakeholder to approve, then Continue creates tickets. Engineer marks ticket done/blocked; requester validates and may reopen. Conflicts preserve both values and require stakeholder resolution. Each case maintains its own patch workspace; original source is unchanged.
+## Architecture
 
-### Evaluation
-`python -m pytest tests -v` runs deterministic agent integration tests (scripted test double, actual tool execution). `python -m pytest sandbox/tests/test_smoke.py -v` checks baseline. The original contract suite has intentional failures. `python -m evaluation.live_eval --only policy` runs one real Gemini evaluation; omit `--only` to run five scenarios, which may consume substantial API quota. Results persist at `runtime/evaluation/latest_results.json`. Report actual results; do not claim live quality based on deterministic tests. Fault injection is explicit in the failure scenario.
+- `app.py`: Streamlit UI, case selection, role-gated approvals, evidence and audit downloads.
+- `agent/engine.py`: bounded model-driven action loop and authorized human decisions.
+- `agent/llm.py`: Gemini JSON decisions and bounded transient-error retries.
+- `agent/tools.py`: allowlisted investigation, patch, PRD, case and ticket operations.
+- `agent/local_checks.py`: approved local regression and review preparation without additional model calls.
+- `agent/store.py`: persistent SQLite cases and audit events.
+- `sandbox/`: synthetic FastAPI app, ledger, source, calling policy and real tests.
+- `knowledge/`: approved synthetic rules and historical examples.
+- `evaluation/live_eval.py`: live model evaluation and explicit defective-patch injection.
 
-### Deploy locally with Docker
-`docker build -t resolveai .` then `docker run --env-file .env -p 127.0.0.1:8501:8501 -v resolveai-data:/app/runtime resolveai`. Docker was not run in the build environment. Local review artifacts are downloadable diff and JSON; no remote GitHub PR or deployment occurs automatically. Use a private test repository and human review if you manually create a PR.
+See [architecture](docs/ARCHITECTURE.md), [decision log](docs/DECISION_LOG.md), [evaluation](docs/LIVE_EVALUATION_NOTES.md), [demo guide](docs/DEMO.md) and [limitations](docs/LIMITATIONS.md).
+
+## Reproducible sandbox
+
+The north team dashboard on 2026-12-12 reports INR 1,700 rather than INR 1,300 because the seeded SQL aggregation includes pending and failed payments. Approved business rules exclude those statuses but retain negative settled refunds. The calling policy intentionally blocks calls at 19:00 IST and later. The original source remains defective by design so reviewers can reproduce the investigation. Approved fixes are executed in per-case copies, not on production or the original fixture.
+
+Optional API: `python -m uvicorn sandbox.api:app --host 127.0.0.1 --port 8000`; inspect http://127.0.0.1:8000/docs. The demo API has no authentication; keep it on localhost.
+
+## Tests and evaluation
+
+```powershell
+python -m pytest tests -v
+python -m pytest sandbox/tests/test_smoke.py -v
+python -m pytest sandbox/tests/test_contracts.py -v
+```
+
+Observed Windows results: 21/21 agent, retry, local-check and evaluator tests passed; the original sandbox contract suite intentionally contains two failures and two passes. The baseline sandbox smoke suite previously passed 10/10 in the build environment. The controlled agent tests use scripted model decisions, not live model accuracy.
+
+Live evaluation: `python -m evaluation.live_eval --only failure`, or omit `--only` for all five scenarios. Results are saved in `runtime/evaluation/`, including independent run databases. Live runs consume API quota. The improved individual failure run passed; the consolidated run passed 1/5, with seven HTTP 429 audit errors across three scenarios and two malformed JSON errors in the bug scenario. Manual demonstrations exercised all five scenarios with additional prompting where necessary; they do not represent fully autonomous success. See the saved JSON and evaluation notes for actual measurements.
+
+## Local Docker deployment option
+
+```powershell
+docker build -t resolveai .
+docker run --env-file .env -p 127.0.0.1:8501:8501 -v resolveai-data:/app/runtime resolveai
+```
+
+The Dockerfile is provided; Docker execution has not been verified. Local Streamlit execution has been verified on Windows. The application stores review diffs and metadata locally; automatic remote GitHub pull requests are not implemented. See the demo guide for an optional human-operated PR process.

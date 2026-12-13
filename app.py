@@ -2,6 +2,7 @@ import json,os
 import streamlit as st
 from agent.store import Store
 from agent.engine import Engine,human_action
+from agent.local_checks import advance_approved_checks
 from agent.llm import Gemini
 from agent.auth import authenticate
 from sandbox.database import seed_database
@@ -24,10 +25,17 @@ with st.sidebar:
     st.write(f'**{actor}** · {role}')
     if st.button('Sign out'): del st.session_state.identity; st.rerun()
     st.subheader('Case inbox')
-    cases=[x for x in store.all() if role!='requester' or x['owner']==actor]
+    cases=sorted((x for x in store.all() if role!='requester' or x['owner']==actor), key=lambda x:x['id'])
+    case_labels={x['id']:f"{x['id']} | {x['title'][:45]}" for x in cases}
     if st.session_state.get('next_case'):
         st.session_state.case_selection=st.session_state.pop('next_case')
-    selected=st.selectbox('Open case',[None]+[x['id'] for x in cases],format_func=lambda x:'New case' if x is None else next(f"{a['title'][:45]} · {a['state']}" for a in cases if a['id']==x),key='case_selection')
+    if st.session_state.get('case_selection') not in [None]+list(case_labels):
+        st.session_state.case_selection=None
+    selected=st.selectbox('Open case',[None]+list(case_labels),format_func=lambda x:('New case' if role in ('requester','admin') else 'Choose a case') if x is None else case_labels[x],key='case_selection')
+    with st.expander('Case IDs and current status'):
+        for case in cases:
+            st.write(f"{case['id']} | {case['state']} | {len(case['evidence'])} actions")
+            st.caption(case['title'])
     st.caption('Model: '+os.getenv('GEMINI_MODEL','gemini-2.5-flash'))
     st.caption('Human approvals are role-gated. All changes remain in the isolated sandbox.')
 
@@ -66,16 +74,28 @@ with chat:
     if d['state']!='closed':
         msg=st.chat_input('Add context or ask a question')
         if msg:
-            if run(selected,msg): st.rerun()
+            if run(selected,msg):
+                st.session_state.next_case=selected; st.rerun()
         if st.button('Continue agent',disabled=bool(d.get('pending'))):
-            if run(selected): st.rerun()
+            if run(selected):
+                st.session_state.next_case=selected; st.rerun()
 with details:
     st.markdown('### Workflow controls')
     if d['state']!='closed':
         st.caption('Next action: '+({'awaiting_approval':'Await authorized approval','awaiting_review':'Engineer review','in_progress':'Track ticket blockers and completion','awaiting_validation':'Requester verifies outcome','escalated':'Engineer investigates escalation','conflict':'Stakeholder resolves conflicting decisions','testing':'Continue agent to run tests'}.get(d['state'],'Continue investigation or add missing context')))
     p=d.get('pending')
+    if role in ('engineer','admin') and not p and d['state'] in ('testing','tested') and (d.get('patch') or {}).get('approved'):
+        st.caption('Approved engineering checks run locally without a model request.')
+        if st.button('Run approved checks locally',type='primary'):
+            try:
+                with st.spinner('Executing approved sandbox checks…'):
+                    advance_approved_checks(store,selected,actor,role)
+                st.session_state.next_case=selected; st.rerun()
+            except Exception as e: st.error(str(e))
     def act(action,accept=True,detail='',index=0):
-        try: human_action(store,selected,actor,role,action,accept,detail,index); st.rerun()
+        try:
+            human_action(store,selected,actor,role,action,accept,detail,index)
+            st.session_state.next_case=selected; st.rerun()
         except Exception as e: st.error(str(e))
     if p:
         st.warning('Pending '+p['type']+' approval')

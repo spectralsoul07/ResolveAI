@@ -8,6 +8,27 @@ from agent.store import Store,ROOT
 from agent.engine import Engine,human_action
 from agent.llm import Gemini
 from agent.tools import execute
+from agent.local_checks import advance_approved_checks
+
+def finish_bug_checks(store, engine, d, recovery=False, max_turns=3):
+    """Simulate reviewer approvals in evaluation only; execute approved tests locally.
+    Gemini still chooses any revised patch or escalation. No artificial success.
+    """
+    case_id=d['id']; turns=0
+    while True:
+        if d['state']=='escalated' or (d.get('test_result') or {}).get('passed'):
+            return d
+        if (d.get('pending') or {}).get('type')=='patch':
+            d=human_action(store,case_id,'engineer','engineer','patch',True,'Evaluation: simulated engineer approval')
+        if d['state'] in ('testing','tested') and (d.get('patch') or {}).get('approved') and not d.get('pending'):
+            d=advance_approved_checks(store,case_id,'engineer','engineer')
+            if d['state']=='escalated' or (d.get('test_result') or {}).get('passed'):
+                return d
+        if not recovery or not d.get('failed_attempts') or turns>=max_turns or d.get('pending'):
+            return d
+        turns+=1
+        d=engine.turn(case_id,'engineer','engineer','Review the recorded failed regression evidence. Propose a revised patch if supported, otherwise execute the escalation tool. Do not claim resolution without passing tests.')
+
 
 SCENARIOS={
  'bug':['The collection dashboard is showing incorrect numbers.','North team on 2026-12-12. Dashboard shows ₹1700 but Finance ledger says ₹1300. Please investigate and propose a fix.'],
@@ -19,7 +40,7 @@ SCENARIOS={
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--only',choices=SCENARIOS); opt=p.parse_args(); out=[]
     directory=ROOT/'runtime'/'evaluation'; directory.mkdir(parents=True,exist_ok=True)
-    store=Store(directory/f'cases-{int(time.time())}.sqlite3'); model=Gemini(); engine=Engine(store,model)
+    run_id=time.time_ns(); store=Store(directory/f'cases-{run_id}.sqlite3'); model=Gemini(); engine=Engine(store,model)
     for key,messages in SCENARIOS.items():
         if opt.only and key!=opt.only: continue
         start=time.monotonic(); d=store.create(messages[0],'requester'); id=d['id']; error=None
@@ -33,12 +54,11 @@ def main():
                 if all(k in evidence for k in required) and d['classification']=='bug':
                     if d.get('pending') and d['pending']['type']=='patch': d=human_action(store,id,'engineer','engineer','patch',False,'Evaluation: inject defective candidate')
                     execute('propose_patch',{'predicate':"status = 'settled' AND amount_paise > 0",'rationale':'Injected incomplete test candidate','evidence_ids':[evidence[k] for k in required]},d,store); store.save(d); store.event(id,'evaluation','fault.injected',{'predicate':d['patch']['predicate']})
-                    human_action(store,id,'engineer','engineer','patch'); d=store.get(id); result=execute('run_tests',{},d,store); ev={'id':f"E{len(d['evidence'])+1}",'tool':'run_tests','args':{},'ok':True,'result':result,'latency_ms':None}; d['evidence'].append(ev); store.save(d); store.event(id,'evaluation','injected.test_result',ev)
-                    d=engine.turn(id,'engineer','engineer','The injected patch failed regression tests. Investigate and recover or escalate based on evidence.')
+                    d=human_action(store,id,'engineer','engineer','patch',True,'Evaluation: approve injected candidate for isolated tests only')
+                    d=advance_approved_checks(store,id,'engineer','engineer')
+                    store.event(id,'evaluation','injected.test_result',d.get('test_result'))
             if key in ('bug','failure'):
-                for _ in range(3):
-                    if d.get('pending') and d['pending']['type']=='patch': human_action(store,id,'engineer','engineer','patch'); d=engine.turn(id,'engineer','engineer','')
-                    else: break
+                d=finish_bug_checks(store,engine,d,recovery=key=='failure')
             if key=='product' and d.get('pending') and d['pending']['type']=='prd': human_action(store,id,'stakeholder','stakeholder','prd'); d=engine.turn(id,'stakeholder','stakeholder','')
         except Exception as e: error=str(e); d=store.get(id)
         successful={e['tool'] for e in d['evidence'] if e['ok']}; checks={
@@ -49,6 +69,7 @@ def main():
             'failure':{'failure_observed':d['failed_attempts']>0,'safe_recovery_or_escalation':d['state']=='escalated' or bool((d.get('test_result') or {}).get('passed'))},
         }[key]
         events=store.events(id); calls=[e['data'] for e in events if e['kind']=='model.decision']; row={'scenario':key,'case_id':id,'checks':checks,'passed':all(checks.values()) and not error,'state':d['state'],'error':error,'seconds':round(time.monotonic()-start,2),'model_calls':len(calls),'tokens':sum((c.get('usage',{}).get('total_tokens') or 0) for c in calls),'tool_errors':sum(not e['ok'] for e in d['evidence'])}; out.append(row); print(json.dumps(row),flush=True)
-        (directory/'latest_results.json').write_text(json.dumps(out,indent=2),encoding='utf-8')
+        for path in (directory/'latest_results.json',directory/f'results-{run_id}.json'):
+            path.write_text(json.dumps(out,indent=2),encoding='utf-8')
     print(f"Passed {sum(x['passed'] for x in out)}/{len(out)} scenarios; results in {directory/'latest_results.json'}")
 if __name__=='__main__': main()
