@@ -1,0 +1,11 @@
+{
+  "policy_id": "CALL-001",
+  "version": 1,
+  "owner": "Compliance",
+  "status": "approved",
+  "timezone": "Asia/Kolkata",
+  "start_inclusive": "09:00",
+  "end_exclusive": "19:00",
+  "change_control": "Compliance approval is required to change this restriction. Do not bypass it in code.",
+  "provenance": "Synthetic organisation policy for the assignment sandbox; not a claim about applicable law."
+}
